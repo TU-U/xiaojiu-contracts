@@ -432,6 +432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounting/imports/{id}/auto-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classify and record eligible rows in an accounting import
+         * @description Immediately records eligible rows with a valid category. Ambiguous, duplicate, and unclassified rows remain pending.
+         */
+        post: operations["postAccountingImportsByIdAutoBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounting/imports/{id}/reviews": {
         parameters: {
             query?: never;
@@ -490,7 +510,11 @@ export interface paths {
         get: operations["getAccountingImportsById"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove an accounting import batch from the active list
+         * @description Retains the source file and history for transactions already recorded from the batch.
+         */
+        delete: operations["deleteAccountingImportsById"];
         options?: never;
         head?: never;
         patch?: never;
@@ -590,6 +614,23 @@ export interface paths {
          * @description Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.
          */
         post: operations["postAccountingChecksConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounting/suggest-category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suggest a category for one accounting entry */
+        post: operations["postAccountingSuggestCategory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1959,6 +2000,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/note-organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Organize selected records into an editable brief
+         * @description Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.
+         */
+        post: operations["postNoteOrganization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/search-brief": {
         parameters: {
             query?: never;
@@ -3072,11 +3133,14 @@ export interface components {
             content: string;
             tags?: string[] | null;
             project?: string | null;
+            projectId?: string;
+            newProject?: string;
             pinned?: unknown;
             categoryId?: string;
             opId?: string | (null | "" | false | 0);
         };
         TodoCreate: {
+            opId?: string;
             title: string;
             day?: string | null;
             done?: boolean;
@@ -3325,6 +3389,8 @@ export interface components {
             text?: string;
         };
         AccountingView: {
+            /** @enum {string} */
+            classifier?: "jev" | "existing" | "manual";
             day: string;
             filtered: components["schemas"]["LedgerTransaction"][];
             filteredTotals: {
@@ -3336,6 +3402,8 @@ export interface components {
                 expense: string;
             };
             livingSpent: string;
+            transactionCount?: number;
+            budgetRevision?: number;
             budgetCents: string;
             budgetRemaining: string;
             monthlySpend: string;
@@ -3944,6 +4012,7 @@ export interface components {
                 unknownRequirements: number;
             };
             recap: components["schemas"]["SupervisionRecap"] | null;
+            runId?: string;
         };
         TaskLibraryReference: components["schemas"]["LibraryLocation"] & {
             available: boolean;
@@ -4031,6 +4100,7 @@ export interface components {
                 content: string;
             }[];
             outputs: string[];
+            startTime?: string;
         };
         WorkRun: {
             timerSessions?: {
@@ -4114,6 +4184,9 @@ export interface components {
             }[];
             evidenceRefs?: components["schemas"]["EvidenceReference"][];
             evidenceRevision?: number;
+            /** @description Execution stopped for acceptance; does not mean user-confirmed completion. */
+            finishedAt?: string | null;
+            logicalDay?: string;
         };
         WorkTaskList: {
             tasks: (components["schemas"]["WorkTask"] | components["schemas"]["ResearchTask"])[];
@@ -4371,6 +4444,7 @@ export interface components {
             facts: components["schemas"]["SupervisionRecapFacts"];
             /** @enum {string} */
             mode: "model";
+            runId?: string;
         };
         SupervisionRecapFacts: {
             day: string;
@@ -4385,6 +4459,7 @@ export interface components {
                 minimumSeconds: number;
                 unknownRequirements: number;
             };
+            runId?: string;
         };
         ResearchExternal: {
             id: string;
@@ -4593,12 +4668,30 @@ export interface components {
             approved: true;
             duplicateAcknowledgements: string[];
         };
+        AccountingAutoBookInput: {
+            opId: string;
+            revision: number;
+        };
         AccountingCommitReceipt: {
             batchId: string;
             revision: number;
             imported: number;
             skipped: number;
             remainingRows: number;
+            classificationNotice?: string;
+            /** @description One-click import totals use exact integer cents serialized as strings. */
+            summary?: {
+                income: string;
+                expense: string;
+                net: string;
+                categories: {
+                    /** @enum {string} */
+                    type: "income" | "expense";
+                    category: string;
+                    amountCents: string;
+                    count: number;
+                }[];
+            };
             transactionIds: string[];
         };
         TransactionInput: {
@@ -4739,6 +4832,10 @@ export interface components {
             action: "retry-reminder";
             opId: string;
             jobId: string;
+        } | {
+            /** @enum {string} */
+            action: "finish";
+            opId: string;
         };
         EventCheckRequest: {
             opId?: string;
@@ -5900,6 +5997,45 @@ export interface operations {
             };
         };
     };
+    postAccountingImportsByIdAutoBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingAutoBookInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCommitReceipt"];
+                };
+            };
+            /** @description Original HTTP error status; state conflicts may include current. */
+            default: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getAccountingImportsByIdReviews: {
         parameters: {
             query?: never;
@@ -6044,6 +6180,45 @@ export interface operations {
                 };
             };
             /** @description Original HTTP error status; state conflicts may include current. */
+            default: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteAccountingImportsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Existing error envelope and HTTP status preserved. */
             default: {
                 headers: {
                     /** @description Present on versioned routes; legacy routes preserve original headers. */
@@ -6240,6 +6415,50 @@ export interface operations {
                 };
             };
             /** @description Original HTTP error status; state conflicts may include current. */
+            default: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAccountingSuggestCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    type: "income" | "expense";
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The suggested category, or null when the provider abstains, and a notice. */
+            200: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        category: string | null;
+                        notice: string;
+                    };
+                };
+            };
+            /** @description Original HTTP error status. */
             default: {
                 headers: {
                     /** @description Present on versioned routes; legacy routes preserve original headers. */
@@ -9296,6 +9515,58 @@ export interface operations {
             };
         };
     };
+    postNoteOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "requirement" | "project";
+                    focus: string;
+                    sources: {
+                        id: string;
+                        revision: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        title: string;
+                        audience: string;
+                        pain: string;
+                        minimum: string;
+                        validation: string;
+                        next: string;
+                    };
+                };
+            };
+            /** @description Original HTTP error status; state conflicts may include current. */
+            default: {
+                headers: {
+                    /** @description Present on versioned routes; legacy routes preserve original headers. */
+                    "X-Contract-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     postSearchBrief: {
         parameters: {
             query?: never;
@@ -10438,6 +10709,8 @@ export interface operations {
             query: {
                 /** @description Raw URL value. Domain validation owns normalization, ranges, calendar validity and cursor scope. */
                 day: string;
+                /** @description Scope to one existing execution on the specified logical day. Omit for legacy daily recap. */
+                runId?: string;
             };
             header?: never;
             path?: never;
@@ -10482,6 +10755,7 @@ export interface operations {
                     day: string;
                     signature: string;
                     opId: string;
+                    runId?: string;
                 };
             };
         };

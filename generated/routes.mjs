@@ -1,6 +1,6 @@
 // Generated from openapi.json. Do not edit.
 export const API_BASE = "/api/v1";
-export const CONTRACT_VERSION = "0.3.0";
+export const CONTRACT_VERSION = "0.4.0";
 export const routes = [
   {
     "method": "GET",
@@ -219,6 +219,15 @@ export const routes = [
     "transport": "json"
   },
   {
+    "method": "POST",
+    "legacy": "/api/accounting/imports/:id/auto-book",
+    "path": "/api/v1/accounting/imports/:id/auto-book",
+    "schemaPath": "/accounting/imports/{id}/auto-book",
+    "operationId": "postAccountingImportsByIdAutoBook",
+    "coverage": "reviewed",
+    "transport": "json"
+  },
+  {
     "method": "GET",
     "legacy": "/api/accounting/imports/:id/reviews",
     "path": "/api/v1/accounting/imports/:id/reviews",
@@ -251,6 +260,15 @@ export const routes = [
     "path": "/api/v1/accounting/imports/:id",
     "schemaPath": "/accounting/imports/{id}",
     "operationId": "getAccountingImportsById",
+    "coverage": "reviewed",
+    "transport": "json"
+  },
+  {
+    "method": "DELETE",
+    "legacy": "/api/accounting/imports/:id",
+    "path": "/api/v1/accounting/imports/:id",
+    "schemaPath": "/accounting/imports/{id}",
+    "operationId": "deleteAccountingImportsById",
     "coverage": "reviewed",
     "transport": "json"
   },
@@ -296,6 +314,15 @@ export const routes = [
     "path": "/api/v1/accounting/checks/confirm",
     "schemaPath": "/accounting/checks/confirm",
     "operationId": "postAccountingChecksConfirm",
+    "coverage": "reviewed",
+    "transport": "json"
+  },
+  {
+    "method": "POST",
+    "legacy": "/api/accounting/suggest-category",
+    "path": "/api/v1/accounting/suggest-category",
+    "schemaPath": "/accounting/suggest-category",
+    "operationId": "postAccountingSuggestCategory",
     "coverage": "reviewed",
     "transport": "json"
   },
@@ -982,6 +1009,15 @@ export const routes = [
     "operationId": "getNotesByIdFileByAttachment",
     "coverage": "reviewed",
     "transport": "binary"
+  },
+  {
+    "method": "POST",
+    "legacy": "/api/note-organization",
+    "path": "/api/v1/note-organization",
+    "schemaPath": "/note-organization",
+    "operationId": "postNoteOrganization",
+    "coverage": "reviewed",
+    "transport": "json"
   },
   {
     "method": "POST",

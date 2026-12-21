@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Xiaojiu HTTP contracts",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Shared wire shapes for all 149 live HTTP operations plus 3 retired routes. Business state, normalization, authorization and idempotency remain server-owned. Responses allow additive fields and are never blocked after writes."
   },
   "servers": [
@@ -1630,6 +1630,76 @@
         "x-response-validation": "diagnostic"
       }
     },
+    "/accounting/imports/{id}/auto-book": {
+      "post": {
+        "operationId": "postAccountingImportsByIdAutoBook",
+        "summary": "Classify and record eligible rows in an accounting import",
+        "x-legacy-path": "/api/accounting/imports/:id/auto-book",
+        "x-handler": "server/domain/accounting/accounting-import-review.mjs:159",
+        "x-field-coverage": "reviewed",
+        "description": "Immediately records eligible rows with a valid category. Ambiguous, duplicate, and unclassified rows remain pending.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingCommitReceipt"
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          },
+          "default": {
+            "description": "Original HTTP error status; state conflicts may include current.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountingAutoBookInput"
+              }
+            }
+          }
+        },
+        "x-parameter-validation": "wire-shape-and-domain",
+        "x-response-validation": "diagnostic"
+      }
+    },
     "/accounting/imports/{id}/reviews": {
       "get": {
         "operationId": "getAccountingImportsByIdReviews",
@@ -1918,6 +1988,74 @@
                   "type": "string"
                 },
                 "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          }
+        },
+        "x-parameter-validation": "wire-shape-and-domain",
+        "x-response-validation": "diagnostic"
+      },
+      "delete": {
+        "operationId": "deleteAccountingImportsById",
+        "summary": "Remove an accounting import batch from the active list",
+        "x-legacy-path": "/api/accounting/imports/:id",
+        "x-handler": "server/domain/accounting/accounting-imports.mjs:124",
+        "x-field-coverage": "reviewed",
+        "description": "Retains the source file and history for transactions already recorded from the batch.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          },
+          "default": {
+            "description": "Existing error envelope and HTTP status preserved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionRequest"
               }
             }
           }
@@ -2305,6 +2443,66 @@
                   "confirmed"
                 ],
                 "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-parameter-validation": "wire-shape-and-domain",
+        "x-response-validation": "diagnostic"
+      }
+    },
+    "/accounting/suggest-category": {
+      "post": {
+        "operationId": "postAccountingSuggestCategory",
+        "summary": "Suggest a category for one accounting entry",
+        "x-legacy-path": "/api/accounting/suggest-category",
+        "x-handler": "server/domain/accounting/accounting-classification.mjs:46",
+        "x-field-coverage": "reviewed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["income", "expense"] },
+                  "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
+                },
+                "required": ["type", "note"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The suggested category, or null when the provider abstains, and a notice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "category": { "type": ["string", "null"] },
+                    "notice": { "type": "string" }
+                  },
+                  "required": ["category", "notice"]
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": { "type": "string" },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          },
+          "default": {
+            "description": "Original HTTP error status.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": { "type": "string" },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
               }
             }
           }
@@ -6207,7 +6405,7 @@
         "operationId": "getTransactions",
         "summary": "GET /transactions",
         "x-legacy-path": "/api/transactions",
-        "x-handler": "server/index.mjs:134",
+        "x-handler": "server/domain/accounting/index.mjs:11",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [],
@@ -6267,7 +6465,7 @@
         "operationId": "postTransactions",
         "summary": "POST /transactions",
         "x-legacy-path": "/api/transactions",
-        "x-handler": "server/index.mjs:135",
+        "x-handler": "server/domain/accounting/index.mjs:12",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [],
@@ -6328,7 +6526,7 @@
         "operationId": "patchTransactionsById",
         "summary": "PATCH /transactions/{id}",
         "x-legacy-path": "/api/transactions/:id",
-        "x-handler": "server/index.mjs:136",
+        "x-handler": "server/domain/accounting/index.mjs:13",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [
@@ -6396,7 +6594,7 @@
         "operationId": "deleteTransactionsById",
         "summary": "DELETE /transactions/{id}",
         "x-legacy-path": "/api/transactions/:id",
-        "x-handler": "server/index.mjs:137",
+        "x-handler": "server/domain/accounting/index.mjs:14",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -6466,7 +6664,7 @@
         "operationId": "postTransactionsImportPreview",
         "summary": "POST /transactions/import/preview",
         "x-legacy-path": "/api/transactions/import/preview",
-        "x-handler": "server/index.mjs:144",
+        "x-handler": "server/domain/accounting/index.mjs:21",
         "x-field-coverage": "retired",
         "description": "Route and transport inventoried. Detailed body/response extraction pending; existing backend validators remain authoritative.",
         "parameters": [],
@@ -6500,7 +6698,7 @@
         "operationId": "postTransactionsImportCommit",
         "summary": "POST /transactions/import/commit",
         "x-legacy-path": "/api/transactions/import/commit",
-        "x-handler": "server/index.mjs:144",
+        "x-handler": "server/domain/accounting/index.mjs:21",
         "x-field-coverage": "retired",
         "description": "Route and transport inventoried. Detailed body/response extraction pending; existing backend validators remain authoritative.",
         "parameters": [],
@@ -6534,7 +6732,7 @@
         "operationId": "postTransactionsOcr",
         "summary": "POST /transactions/ocr",
         "x-legacy-path": "/api/transactions/ocr",
-        "x-handler": "server/index.mjs:145",
+        "x-handler": "server/domain/accounting/index.mjs:22",
         "x-field-coverage": "retired",
         "description": "Route and transport inventoried. Detailed body/response extraction pending; existing backend validators remain authoritative.",
         "parameters": [],
@@ -6629,7 +6827,7 @@
         "operationId": "postNotes",
         "summary": "POST /notes",
         "x-legacy-path": "/api/notes",
-        "x-handler": "server/index.mjs:147",
+        "x-handler": "server/domain/notes/index.mjs:25",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [],
@@ -6708,7 +6906,7 @@
         "operationId": "patchNotesById",
         "summary": "PATCH /notes/{id}",
         "x-legacy-path": "/api/notes/:id",
-        "x-handler": "server/index.mjs:152",
+        "x-handler": "server/domain/notes/index.mjs:30",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -6776,7 +6974,7 @@
         "operationId": "deleteNotesById",
         "summary": "DELETE /notes/{id}",
         "x-legacy-path": "/api/notes/:id",
-        "x-handler": "server/index.mjs:153",
+        "x-handler": "server/domain/notes/index.mjs:31",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -6846,7 +7044,7 @@
         "operationId": "postNotesByIdSummarize",
         "summary": "POST /notes/{id}/summarize",
         "x-legacy-path": "/api/notes/:id/summarize",
-        "x-handler": "server/index.mjs:157",
+        "x-handler": "server/domain/notes/index.mjs:35",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -7881,7 +8079,7 @@
         "operationId": "getComputerFiles",
         "summary": "GET /computer-files",
         "x-legacy-path": "/api/computer-files",
-        "x-handler": "server/index.mjs:240",
+        "x-handler": "server/domain/notes/index.mjs:72",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [
@@ -7951,7 +8149,7 @@
         "operationId": "postComputerFilesImport",
         "summary": "POST /computer-files/import",
         "x-legacy-path": "/api/computer-files/import",
-        "x-handler": "server/index.mjs:245",
+        "x-handler": "server/domain/notes/index.mjs:77",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [],
@@ -8030,7 +8228,7 @@
         "operationId": "postImport",
         "summary": "POST /import",
         "x-legacy-path": "/api/import",
-        "x-handler": "server/index.mjs:255",
+        "x-handler": "server/domain/notes/index.mjs:87",
         "x-field-coverage": "reviewed",
         "description": "Route and transport inventoried. Detailed body/response extraction pending; existing backend validators remain authoritative.",
         "parameters": [],
@@ -8129,7 +8327,7 @@
         "operationId": "postNotesByIdImages",
         "summary": "POST /notes/{id}/images",
         "x-legacy-path": "/api/notes/:id/images",
-        "x-handler": "server/index.mjs:261",
+        "x-handler": "server/domain/notes/index.mjs:93",
         "x-field-coverage": "reviewed",
         "description": "Route and transport inventoried. Detailed body/response extraction pending; existing backend validators remain authoritative.",
         "parameters": [
@@ -8235,7 +8433,7 @@
         "operationId": "deleteNotesByIdImagesByAttachment",
         "summary": "DELETE /notes/{id}/images/{attachment}",
         "x-legacy-path": "/api/notes/:id/images/:attachment",
-        "x-handler": "server/index.mjs:273",
+        "x-handler": "server/domain/notes/index.mjs:105",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -8313,7 +8511,7 @@
         "operationId": "getNotesByIdFileByAttachment",
         "summary": "GET /notes/{id}/file/{attachment}",
         "x-legacy-path": "/api/notes/:id/file/:attachment",
-        "x-handler": "server/index.mjs:282",
+        "x-handler": "server/domain/notes/index.mjs:114",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -8391,12 +8589,158 @@
         "x-response-validation": "diagnostic"
       }
     },
+    "/note-organization": {
+      "post": {
+        "operationId": "postNoteOrganization",
+        "summary": "Organize selected records into an editable brief",
+        "x-legacy-path": "/api/note-organization",
+        "x-handler": "server/domain/notes/organization.mjs:47",
+        "x-field-coverage": "reviewed",
+        "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 150
+                    },
+                    "audience": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "pain": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "minimum": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "validation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    "next": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "audience",
+                    "pain",
+                    "minimum",
+                    "validation",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          },
+          "default": {
+            "description": "Original HTTP error status; state conflicts may include current.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "X-Contract-Version": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Present on versioned routes; legacy routes preserve original headers."
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "requirement",
+                      "project"
+                    ]
+                  },
+                  "focus": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 500
+                  },
+                  "sources": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "revision"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "focus",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-parameter-validation": "wire-shape-and-domain",
+        "x-response-validation": "diagnostic"
+      }
+    },
     "/search-brief": {
       "post": {
         "operationId": "postSearchBrief",
         "summary": "POST /search-brief",
         "x-legacy-path": "/api/search-brief",
-        "x-handler": "server/index.mjs:292",
+        "x-handler": "server/agent/conversation-routes.mjs:29",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [],
@@ -8457,7 +8801,7 @@
         "operationId": "getThreadsByIdContext",
         "summary": "GET /threads/{id}/context",
         "x-legacy-path": "/api/threads/:id/context",
-        "x-handler": "server/index.mjs:300",
+        "x-handler": "server/agent/conversation-routes.mjs:38",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [
@@ -8515,7 +8859,7 @@
         "operationId": "postThreadsByIdContext",
         "summary": "POST /threads/{id}/context",
         "x-legacy-path": "/api/threads/:id/context",
-        "x-handler": "server/index.mjs:301",
+        "x-handler": "server/agent/conversation-routes.mjs:39",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [
@@ -8575,7 +8919,7 @@
         "operationId": "postAsk",
         "summary": "POST /ask",
         "x-legacy-path": "/api/ask",
-        "x-handler": "server/index.mjs:302",
+        "x-handler": "server/agent/conversation-routes.mjs:40",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [],
@@ -8636,7 +8980,7 @@
         "operationId": "getConversationsById",
         "summary": "GET /conversations/{id}",
         "x-legacy-path": "/api/conversations/:id",
-        "x-handler": "server/index.mjs:323",
+        "x-handler": "server/agent/conversation-routes.mjs:72",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -8694,7 +9038,7 @@
         "operationId": "deleteConversationsById",
         "summary": "DELETE /conversations/{id}",
         "x-legacy-path": "/api/conversations/:id",
-        "x-handler": "server/index.mjs:326",
+        "x-handler": "server/agent/conversation-routes.mjs:75",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -8764,7 +9108,7 @@
         "operationId": "patchConversationsByIdMemoryProposalsByIndex",
         "summary": "PATCH /conversations/{id}/memory-proposals/{index}",
         "x-legacy-path": "/api/conversations/:id/memory-proposals/:index",
-        "x-handler": "server/index.mjs:324",
+        "x-handler": "server/agent/conversation-routes.mjs:73",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [
@@ -8842,7 +9186,7 @@
         "operationId": "postConversationsByIdMemoryReview",
         "summary": "POST /conversations/{id}/memory-review",
         "x-legacy-path": "/api/conversations/:id/memory-review",
-        "x-handler": "server/index.mjs:325",
+        "x-handler": "server/agent/conversation-routes.mjs:74",
         "x-field-coverage": "reviewed",
         "description": "Shared wire contract. Normalization, authorization, state, revision, reference validity and idempotency remain business-owned.",
         "parameters": [
@@ -8912,7 +9256,7 @@
         "operationId": "deleteThreadsById",
         "summary": "DELETE /threads/{id}",
         "x-legacy-path": "/api/threads/:id",
-        "x-handler": "server/index.mjs:327",
+        "x-handler": "server/agent/conversation-routes.mjs:76",
         "x-field-coverage": "reviewed",
         "description": "Wire shape shared with consumers. State-dependent business checks and normalization remain server-owned.",
         "parameters": [
@@ -10488,6 +10832,17 @@
               "type": "string"
             },
             "description": "Raw URL value. Domain validation owns normalization, ranges, calendar validity and cursor scope."
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Scope to one existing execution on the specified logical day. Omit for legacy daily recap."
           }
         ],
         "responses": {
@@ -10596,6 +10951,11 @@
                     "type": "string",
                     "maxLength": 100,
                     "minLength": 8
+                  },
+                  "runId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   }
                 },
                 "required": [
@@ -13459,6 +13819,16 @@
               }
             ]
           },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "newProject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "pinned": {},
           "categoryId": {
             "type": "string",
@@ -13490,6 +13860,11 @@
       "TodoCreate": {
         "type": "object",
         "properties": {
+          "opId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 100
+          },
           "title": {
             "type": "string",
             "maxLength": 160
@@ -14727,6 +15102,10 @@
       "AccountingView": {
         "type": "object",
         "properties": {
+          "classifier": {
+            "type": "string",
+            "enum": ["jev", "existing", "manual"]
+          },
           "day": {
             "type": "string"
           },
@@ -14768,6 +15147,14 @@
           },
           "livingSpent": {
             "type": "string"
+          },
+          "transactionCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "budgetRevision": {
+            "type": "integer",
+            "minimum": 0
           },
           "budgetCents": {
             "type": "string"
@@ -17563,6 +17950,11 @@
                 "type": "null"
               }
             ]
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -17946,6 +18338,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "startTime": {
+            "type": "string"
           }
         },
         "required": [
@@ -18302,6 +18697,16 @@
           },
           "evidenceRevision": {
             "type": "number"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Execution stopped for acceptance; does not mean user-confirmed completion."
+          },
+          "logicalDay": {
+            "type": "string"
           }
         },
         "required": [
@@ -19390,6 +19795,11 @@
             "enum": [
               "model"
             ]
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -19453,6 +19863,11 @@
               "minimumSeconds",
               "unknownRequirements"
             ]
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -20449,6 +20864,25 @@
         ],
         "additionalProperties": false
       },
+      "AccountingAutoBookInput": {
+        "type": "object",
+        "required": [
+          "opId",
+          "revision"
+        ],
+        "properties": {
+          "opId": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 8
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "AccountingCommitReceipt": {
         "type": "object",
         "properties": {
@@ -20467,6 +20901,32 @@
           },
           "remainingRows": {
             "type": "integer"
+          },
+          "classificationNotice": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "description": "One-click import totals use exact integer cents serialized as strings.",
+            "properties": {
+              "income": { "type": "string", "pattern": "^\\d+$" },
+              "expense": { "type": "string", "pattern": "^\\d+$" },
+              "net": { "type": "string", "pattern": "^-?\\d+$" },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["income", "expense"] },
+                    "category": { "type": "string" },
+                    "amountCents": { "type": "string", "pattern": "^\\d+$" },
+                    "count": { "type": "integer", "minimum": 1 }
+                  },
+                  "required": ["type", "category", "amountCents", "count"]
+                }
+              }
+            },
+            "required": ["income", "expense", "net", "categories"]
           },
           "transactionIds": {
             "type": "array",
@@ -21129,6 +21589,27 @@
               "action",
               "opId",
               "jobId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "finish"
+                ]
+              },
+              "opId": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "action",
+              "opId"
             ],
             "additionalProperties": false
           }
